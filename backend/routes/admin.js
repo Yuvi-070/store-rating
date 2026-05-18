@@ -1,109 +1,119 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { PrismaClient } = require('@prisma/client');
+const { pool } = require('../config/db');
 const { verifyToken, verifyRole } = require('../middleware/authMiddleware');
 const router = express.Router();
-const prisma = new PrismaClient();
+
 router.use(verifyToken);
 router.use(verifyRole(['ADMIN']));
+
 router.get('/dashboard', async (req, res) => {
   try {
-    const totalUsers = await prisma.user.count();
-    const totalStores = await prisma.store.count();
-    const totalRatings = await prisma.rating.count();
-    res.json({ totalUsers, totalStores, totalRatings });
+    const [[usersRow]] = await pool.query('SELECT COUNT(*) as count FROM \`User\`');
+    const [[storesRow]] = await pool.query('SELECT COUNT(*) as count FROM \`Store\`');
+    const [[ratingsRow]] = await pool.query('SELECT COUNT(*) as count FROM \`Rating\`');
+    res.json({
+      totalUsers: usersRow.count,
+      totalStores: storesRow.count,
+      totalRatings: ratingsRow.count
+    });
   } catch (error) {
+    console.error('Admin stats error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
+
 router.post('/users', async (req, res) => {
   const { name, email, password, address, role } = req.body;
   try {
     const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        address,
-        role: role || 'NORMAL',
-      }
-    });
-    res.status(201).json({ message: 'User created', userId: newUser.id });
+    const [result] = await pool.query(
+      'INSERT INTO \`User\` (\`name\`, \`email\`, \`password\`, \`address\`, \`role\`) VALUES (?, ?, ?, ?, ?)',
+      [name, email, hashedPassword, address || null, role || 'NORMAL']
+    );
+    res.status(201).json({ message: 'User created', userId: result.insertId });
   } catch (error) {
+    console.error('Admin user create error:', error);
     res.status(500).json({ error: 'Failed to create user' });
   }
 });
+
 router.post('/stores', async (req, res) => {
   const { name, email, address, ownerId } = req.body;
   try {
-    const newStore = await prisma.store.create({
-      data: {
-        name,
-        email,
-        address,
-        ownerId: ownerId || null,
-      }
-    });
-    res.status(201).json({ message: 'Store created', storeId: newStore.id });
+    const [result] = await pool.query(
+      'INSERT INTO \`Store\` (\`name\`, \`email\`, \`address\`, \`ownerId\`) VALUES (?, ?, ?, ?)',
+      [name, email, address, ownerId ? parseInt(ownerId) : null]
+    );
+    res.status(201).json({ message: 'Store created', storeId: result.insertId });
   } catch (error) {
+    console.error('Admin store create error:', error);
     res.status(500).json({ error: 'Failed to create store' });
   }
 });
+
 router.get('/stores', async (req, res) => {
   const { search, sortBy = 'name', sortOrder = 'asc' } = req.query;
   try {
-    const stores = await prisma.store.findMany({
-      where: search ? {
-        OR: [
-          { name: { contains: search } },
-          { email: { contains: search } },
-          { address: { contains: search } }
-        ]
-      } : {},
-      orderBy: {
-        [sortBy]: sortOrder
-      }
-    });
+    let sql = 'SELECT * FROM \`Store\` WHERE 1=1';
+    const params = [];
+    
+    if (search) {
+      sql += ' AND (\`name\` LIKE ? OR \`email\` LIKE ? OR \`address\` LIKE ?)';
+      const searchWild = `%${search}%`;
+      params.push(searchWild, searchWild, searchWild);
+    }
+    
+    // Sanitize sort variables
+    const allowedSort = ['name', 'email', 'address', 'rating'];
+    const sortBySanitized = allowedSort.includes(sortBy) ? sortBy : 'name';
+    const sortOrderSanitized = ['asc', 'desc'].includes(sortOrder.toLowerCase()) ? sortOrder.toLowerCase() : 'asc';
+    
+    sql += ` ORDER BY \`${sortBySanitized}\` ${sortOrderSanitized}`;
+    
+    const [stores] = await pool.query(sql, params);
     res.json(stores);
   } catch (error) {
+    console.error('Admin stores fetch error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
+
 router.get('/users', async (req, res) => {
   const { search, role, sortBy = 'name', sortOrder = 'asc' } = req.query;
   try {
-    const users = await prisma.user.findMany({
-      where: {
-        AND: [
-          search ? {
-            OR: [
-              { name: { contains: search } },
-              { email: { contains: search } },
-              { address: { contains: search } }
-            ]
-          } : {},
-          role ? { role: role } : {}
-        ]
-      },
-      include: {
-        store: true 
-      },
-      orderBy: {
-        [sortBy]: sortOrder
-      }
-    });
-    const formattedUsers = users.map(user => ({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      address: user.address,
-      role: user.role,
-      storeRating: user.store ? user.store.rating : null
-    }));
-    res.json(formattedUsers);
+    let sql = `
+      SELECT u.id, u.name, u.email, u.address, u.role, s.rating as storeRating
+      FROM \`User\` u
+      LEFT JOIN \`Store\` s ON u.id = s.ownerId
+      WHERE 1=1
+    `;
+    const params = [];
+    
+    if (search) {
+      sql += ' AND (u.\`name\` LIKE ? OR u.\`email\` LIKE ? OR u.\`address\` LIKE ?)';
+      const searchWild = `%${search}%`;
+      params.push(searchWild, searchWild, searchWild);
+    }
+    
+    if (role) {
+      sql += ' AND u.\`role\` = ?';
+      params.push(role);
+    }
+    
+    // Sanitize sort variables
+    const allowedSort = ['name', 'email', 'role'];
+    const sortBySanitized = allowedSort.includes(sortBy) ? sortBy : 'name';
+    const sortOrderSanitized = ['asc', 'desc'].includes(sortOrder.toLowerCase()) ? sortOrder.toLowerCase() : 'asc';
+    
+    sql += ` ORDER BY u.\`${sortBySanitized}\` ${sortOrderSanitized}`;
+    
+    const [users] = await pool.query(sql, params);
+    res.json(users);
   } catch (error) {
+    console.error('Admin users fetch error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
+
 module.exports = router;

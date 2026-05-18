@@ -1,42 +1,46 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const { pool } = require('../config/db');
 const { verifyToken, verifyRole } = require('../middleware/authMiddleware');
 const router = express.Router();
-const prisma = new PrismaClient();
+
 router.use(verifyToken);
 router.use(verifyRole(['NORMAL', 'ADMIN'])); 
+
 router.get('/stores', async (req, res) => {
   const { search, sortBy = 'name', sortOrder = 'asc' } = req.query;
   const userId = req.user.id;
   try {
-    const stores = await prisma.store.findMany({
-      where: search ? {
-        OR: [
-          { name: { contains: search } },
-          { address: { contains: search } }
-        ]
-      } : {},
-      include: {
-        ratings: {
-          where: { userId: userId } 
-        }
-      },
-      orderBy: {
-        [sortBy]: sortOrder
-      }
-    });
-    const formattedStores = stores.map(store => ({
-      id: store.id,
-      name: store.name,
-      address: store.address,
-      overallRating: store.rating,
-      myRating: store.ratings.length > 0 ? store.ratings[0].score : null
-    }));
-    res.json(formattedStores);
+    let sql = `
+      SELECT s.id, s.name, s.address, s.rating as overallRating, r.score as myRating
+      FROM \`Store\` s
+      LEFT JOIN \`Rating\` r ON s.id = r.storeId AND r.userId = ?
+      WHERE 1=1
+    `;
+    const params = [userId];
+    
+    if (search) {
+      sql += ' AND (s.\`name\` LIKE ? OR s.\`address\` LIKE ?)';
+      const searchWild = `%${search}%`;
+      params.push(searchWild, searchWild);
+    }
+    
+    const allowedSort = ['name', 'address', 'rating'];
+    const sortBySanitized = allowedSort.includes(sortBy) ? sortBy : 'name';
+    const sortOrderSanitized = ['asc', 'desc'].includes(sortOrder.toLowerCase()) ? sortOrder.toLowerCase() : 'asc';
+    
+    // Sort mapping to database column name
+    const orderColumn = sortBySanitized === 'rating' ? 'rating' : sortBySanitized;
+    sql += ` ORDER BY s.\`${orderColumn}\` ${sortOrderSanitized}`;
+    
+    const [stores] = await pool.query(sql, params);
+    
+    res.json(stores);
   } catch (error) {
+    console.error('User stores fetch error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
+
 router.post('/stores/:storeId/rate', async (req, res) => {
   const storeId = parseInt(req.params.storeId);
   const userId = req.user.id;
@@ -45,24 +49,30 @@ router.post('/stores/:storeId/rate', async (req, res) => {
     return res.status(400).json({ error: 'Score must be between 1 and 5' });
   }
   try {
-    await prisma.rating.upsert({
-      where: {
-        userId_storeId: { userId, storeId }
-      },
-      update: { score },
-      create: { userId, storeId, score }
-    });
-    const aggregate = await prisma.rating.aggregate({
-      where: { storeId },
-      _avg: { score: true }
-    });
-    await prisma.store.update({
-      where: { id: storeId },
-      data: { rating: aggregate._avg.score || 0 }
-    });
+    // 1. Upsert rating using ON DUPLICATE KEY UPDATE
+    await pool.query(
+      'INSERT INTO \`Rating\` (\`userId\`, \`storeId\`, \`score\`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE \`score\` = ?',
+      [userId, storeId, score, score]
+    );
+    
+    // 2. Calculate average rating
+    const [[aggRow]] = await pool.query(
+      'SELECT AVG(\`score\`) as avgScore FROM \`Rating\` WHERE \`storeId\` = ?',
+      [storeId]
+    );
+    const avgScore = aggRow.avgScore || 0;
+    
+    // 3. Update store average rating
+    await pool.query(
+      'UPDATE \`Store\` SET \`rating\` = ? WHERE \`id\` = ?',
+      [avgScore, storeId]
+    );
+    
     res.json({ message: 'Rating submitted successfully' });
   } catch (error) {
+    console.error('Submit rating error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
+
 module.exports = router;

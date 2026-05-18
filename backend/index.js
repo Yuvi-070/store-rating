@@ -1,8 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
-const { PrismaClient } = require('@prisma/client');
 require('dotenv').config();
+
+const { initDatabase, pool } = require('./config/db');
 
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
@@ -11,42 +12,43 @@ const storeOwnerRoutes = require('./routes/storeOwner');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const prisma = new PrismaClient();
 
-async function seedAdmin() {
+async function bootstrap() {
   try {
-    const adminExists = await prisma.user.findUnique({
-      where: { email: 'admin' }
-    });
-    if (!adminExists) {
+    // 1. Initialize Tables (if not exists)
+    await initDatabase();
+    
+    // 2. Seed Default Admin
+    const [rows] = await pool.query('SELECT * FROM \`User\` WHERE \`email\` = ?', ['admin']);
+    if (rows.length === 0) {
       const hashedPassword = await bcrypt.hash('admin', 10);
-      await prisma.user.create({
-        data: {
-          name: 'System Administrator',
-          email: 'admin',
-          password: hashedPassword,
-          role: 'ADMIN',
-          address: 'System HQ'
-        }
-      });
+      await pool.query(
+        'INSERT INTO \`User\` (\`name\`, \`email\`, \`password\`, \`address\`, \`role\`) VALUES (?, ?, ?, ?, ?)',
+        ['System Administrator', 'admin', hashedPassword, 'System HQ', 'ADMIN']
+      );
       console.log('Default Admin seeded successfully (Username: admin, Password: admin)');
+    } else {
+      console.log('Default Admin verified (already exists).');
     }
   } catch (err) {
-    console.error('Error seeding default admin:', err);
+    console.error('Bootstrap error during startup:', err);
   }
 }
 
-seedAdmin();
+bootstrap();
 
 app.use(cors());
 app.use(express.json());
+
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/store-owner', storeOwnerRoutes);
+
 app.get('/', (req, res) => {
   res.send('Store Rating API is running');
 });
+
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
