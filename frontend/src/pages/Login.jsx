@@ -33,9 +33,9 @@ export default function Login() {
         <h2>Welcome Back</h2>
         <form onSubmit={handleLogin}>
           <div className="form-group">
-            <label>Email</label>
+            <label>Email or Username</label>
             <input 
-              type="email" 
+              type="text" 
               value={email} 
               onChange={(e) => setEmail(e.target.value)} 
               required 
