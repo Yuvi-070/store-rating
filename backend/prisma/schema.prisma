@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String   
+  email     String   @unique
+  address   String?  
+  password  String   
+  role      Role     @default(NORMAL)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  ratings   Rating[]
+  store     Store?   
+}
+
+model Store {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  address   String
+  rating    Float    @default(0) 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  ownerId   Int?     @unique
+  owner     User?    @relation(fields: [ownerId], references: [id])
+  ratings   Rating[]
+}
+
+model Rating {
+  id        Int      @id @default(autoincrement())
+  score     Int      
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  
+  storeId   Int
+  store     Store    @relation(fields: [storeId], references: [id])
+
+  @@unique([userId, storeId]) 
+}
+
+enum Role {
+  ADMIN
+  NORMAL
+  STORE_OWNER
+}
