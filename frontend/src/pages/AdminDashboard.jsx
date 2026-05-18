@@ -146,12 +146,57 @@ export default function AdminDashboard() {
         setStoreSuccess('Store created successfully!');
         setStoreForm({ name: '', email: '', address: '', ownerId: '' });
         fetchStores();
+        fetchUsers(); // IMMEDIATELY sync Registered Users Directory
         fetchStats();
       } else {
         setStoreError(data.error || 'Failed to create store');
       }
     } catch (err) {
       setStoreError('Network error while creating store');
+    }
+  };
+
+  const handleDeleteUser = async (id, email) => {
+    if (email === 'admin') {
+      alert('Cannot delete the system administrator!');
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to delete user ${email}?`)) return;
+    try {
+      const res = await fetch(`http://localhost:5000/api/admin/users/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${user.token}` }
+      });
+      if (res.ok) {
+        fetchUsers();
+        fetchStores();
+        fetchStats();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to delete user');
+      }
+    } catch (err) {
+      alert('Network error while deleting user');
+    }
+  };
+
+  const handleDeleteStore = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete store "${name}"?`)) return;
+    try {
+      const res = await fetch(`http://localhost:5000/api/admin/stores/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${user.token}` }
+      });
+      if (res.ok) {
+        fetchStores();
+        fetchUsers();
+        fetchStats();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to delete store');
+      }
+    } catch (err) {
+      alert('Network error while deleting store');
     }
   };
 
@@ -280,12 +325,13 @@ export default function AdminDashboard() {
                 <th style={{ padding: '12px 8px' }}>Email</th>
                 <th style={{ padding: '12px 8px' }}>Address</th>
                 <th style={{ padding: '12px 8px' }}>Overall Rating</th>
+                <th style={{ padding: '12px 8px', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {stores.length === 0 ? (
                 <tr>
-                  <td colSpan="4" style={{ padding: '12px', textAlign: 'center', color: '#999' }}>No stores found.</td>
+                  <td colSpan="5" style={{ padding: '12px', textAlign: 'center', color: '#999' }}>No stores found.</td>
                 </tr>
               ) : (
                 stores.map(store => (
@@ -297,6 +343,15 @@ export default function AdminDashboard() {
                       <span style={{ background: '#fdf3cd', color: '#856404', padding: '4px 8px', borderRadius: '4px', fontWeight: 'bold' }}>
                         ★ {store.rating.toFixed(1)} / 5.0
                       </span>
+                    </td>
+                    <td style={{ padding: '12px 8px', textAlign: 'center' }}>
+                      <button 
+                        onClick={() => handleDeleteStore(store.id, store.name)} 
+                        className="btn" 
+                        style={{ padding: '6px 12px', background: '#dc3545', width: 'auto', fontSize: '13px' }}
+                      >
+                        Delete
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -342,12 +397,13 @@ export default function AdminDashboard() {
                 <th style={{ padding: '12px 8px' }}>Address</th>
                 <th style={{ padding: '12px 8px' }}>Role</th>
                 <th style={{ padding: '12px 8px' }}>Details / Rating</th>
+                <th style={{ padding: '12px 8px', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan="5" style={{ padding: '12px', textAlign: 'center', color: '#999' }}>No users found.</td>
+                  <td colSpan="6" style={{ padding: '12px', textAlign: 'center', color: '#999' }}>No users found.</td>
                 </tr>
               ) : (
                 users.map(u => (
@@ -374,6 +430,19 @@ export default function AdminDashboard() {
                         </span>
                       ) : (
                         <span style={{ color: '#777', fontSize: '13px' }}>Standard User</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '12px 8px', textAlign: 'center' }}>
+                      {u.email === 'admin' ? (
+                        <span style={{ fontSize: '12px', color: '#999', fontStyle: 'italic' }}>Protected</span>
+                      ) : (
+                        <button 
+                          onClick={() => handleDeleteUser(u.id, u.email)} 
+                          className="btn" 
+                          style={{ padding: '6px 12px', background: '#dc3545', width: 'auto', fontSize: '13px' }}
+                        >
+                          Delete
+                        </button>
                       )}
                     </td>
                   </tr>

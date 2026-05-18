@@ -1,5 +1,4 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 const { verifyToken, verifyRole } = require('../middleware/authMiddleware');
 const router = express.Router();
@@ -26,10 +25,10 @@ router.get('/dashboard', async (req, res) => {
 router.post('/users', async (req, res) => {
   const { name, email, password, address, role } = req.body;
   try {
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Plaintext password insert
     const [result] = await pool.query(
       'INSERT INTO \`User\` (\`name\`, \`email\`, \`password\`, \`address\`, \`role\`) VALUES (?, ?, ?, ?, ?)',
-      [name, email, hashedPassword, address || null, role || 'NORMAL']
+      [name, email, password, address || null, role || 'NORMAL']
     );
     res.status(201).json({ message: 'User created', userId: result.insertId });
   } catch (error) {
@@ -64,7 +63,6 @@ router.get('/stores', async (req, res) => {
       params.push(searchWild, searchWild, searchWild);
     }
     
-    // Sanitize sort variables
     const allowedSort = ['name', 'email', 'address', 'rating'];
     const sortBySanitized = allowedSort.includes(sortBy) ? sortBy : 'name';
     const sortOrderSanitized = ['asc', 'desc'].includes(sortOrder.toLowerCase()) ? sortOrder.toLowerCase() : 'asc';
@@ -101,7 +99,6 @@ router.get('/users', async (req, res) => {
       params.push(role);
     }
     
-    // Sanitize sort variables
     const allowedSort = ['name', 'email', 'role'];
     const sortBySanitized = allowedSort.includes(sortBy) ? sortBy : 'name';
     const sortOrderSanitized = ['asc', 'desc'].includes(sortOrder.toLowerCase()) ? sortOrder.toLowerCase() : 'asc';
@@ -113,6 +110,35 @@ router.get('/users', async (req, res) => {
   } catch (error) {
     console.error('Admin users fetch error:', error);
     res.status(500).json({ error: 'Server error' });
+  }
+});
+
+router.delete('/users/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: 'Invalid ID' });
+  try {
+    const [[userRow]] = await pool.query('SELECT \`email\` FROM \`User\` WHERE \`id\` = ?', [id]);
+    if (userRow && userRow.email === 'admin') {
+      return res.status(400).json({ error: 'Cannot delete the system administrator!' });
+    }
+    
+    await pool.query('DELETE FROM \`User\` WHERE \`id\` = ?', [id]);
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    console.error('Delete user error:', error);
+    res.status(500).json({ error: 'Failed to delete user' });
+  }
+});
+
+router.delete('/stores/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: 'Invalid ID' });
+  try {
+    await pool.query('DELETE FROM \`Store\` WHERE \`id\` = ?', [id]);
+    res.json({ message: 'Store deleted successfully' });
+  } catch (error) {
+    console.error('Delete store error:', error);
+    res.status(500).json({ error: 'Failed to delete store' });
   }
 });
 

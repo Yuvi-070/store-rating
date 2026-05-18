@@ -1,6 +1,5 @@
 const express = require('express');
 const cors = require('cors');
-const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 const { initDatabase, pool } = require('./config/db');
@@ -21,14 +20,15 @@ async function bootstrap() {
     // 2. Seed Default Admin
     const [rows] = await pool.query('SELECT * FROM \`User\` WHERE \`email\` = ?', ['admin']);
     if (rows.length === 0) {
-      const hashedPassword = await bcrypt.hash('admin', 10);
       await pool.query(
         'INSERT INTO \`User\` (\`name\`, \`email\`, \`password\`, \`address\`, \`role\`) VALUES (?, ?, ?, ?, ?)',
-        ['System Administrator', 'admin', hashedPassword, 'System HQ', 'ADMIN']
+        ['System Administrator', 'admin', 'admin', 'System HQ', 'ADMIN']
       );
       console.log('Default Admin seeded successfully (Username: admin, Password: admin)');
     } else {
-      console.log('Default Admin verified (already exists).');
+      // Overwrite any legacy bcrypt hash with plain text 'admin' password
+      await pool.query('UPDATE \`User\` SET \`password\` = ? WHERE \`email\` = ?', ['admin', 'admin']);
+      console.log('Default Admin verified & updated to plaintext.');
     }
   } catch (err) {
     console.error('Bootstrap error during startup:', err);

@@ -1,5 +1,4 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { pool } = require('../config/db');
 const router = express.Router();
@@ -29,12 +28,10 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'Email already in use.' });
     }
     
-    const hashedPassword = await bcrypt.hash(password, 10);
-    
-    // Insert User
+    // Insert User with plain text password
     const [userResult] = await pool.query(
       'INSERT INTO \`User\` (\`name\`, \`email\`, \`password\`, \`address\`, \`role\`) VALUES (?, ?, ?, ?, ?)',
-      [name, email, hashedPassword, address || null, role || 'NORMAL']
+      [name, email, password, address || null, role || 'NORMAL']
     );
     const userId = userResult.insertId;
 
@@ -62,8 +59,8 @@ router.post('/login', async (req, res) => {
     }
     const user = rows[0];
     
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
+    // Direct plaintext comparison
+    if (password !== user.password) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
     
@@ -89,11 +86,11 @@ router.post('/change-password', async (req, res) => {
     if (!passwordRegex.test(newPassword)) {
       return res.status(400).json({ error: 'Password must be 8-16 characters long and include at least one uppercase letter and one special character.' });
     }
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
     
+    // Direct plaintext update
     await pool.query(
       'UPDATE \`User\` SET \`password\` = ? WHERE \`id\` = ?',
-      [hashedPassword, decoded.id]
+      [newPassword, decoded.id]
     );
     
     res.json({ message: 'Password updated successfully' });
