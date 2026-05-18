@@ -1,27 +1,22 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const navigate = useNavigate();
   const { login } = useAuth();
-
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
-
     try {
       const response = await fetch('http://localhost:5000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
-
       const data = await response.json();
-
       if (response.ok) {
         login(data.token, data.role, data.name);
         navigate('/dashboard');
@@ -32,7 +27,6 @@ export default function Login() {
       setError('An error occurred while logging in');
     }
   };
-
   return (
     <div className="auth-container">
       <div className="auth-card">

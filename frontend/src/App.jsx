@@ -3,28 +3,21 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import './App.css';
-
 import AdminDashboard from './pages/AdminDashboard';
 import StoreOwnerDashboard from './pages/StoreOwnerDashboard';
 import UserDashboard from './pages/UserDashboard';
-
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  
   if (loading) return <div>Loading...</div>;
   if (!user) return <Navigate to="/login" />;
-  
   return children;
 };
-
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  
   let DashboardContent = null;
   if (user?.role === 'ADMIN') DashboardContent = <AdminDashboard />;
   else if (user?.role === 'STORE_OWNER') DashboardContent = <StoreOwnerDashboard />;
   else DashboardContent = <UserDashboard />;
-
   return (
     <div className="container" style={{ marginTop: '40px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
@@ -36,7 +29,6 @@ const Dashboard = () => {
     </div>
   );
 };
-
 function App() {
   return (
     <AuthProvider>
@@ -58,5 +50,4 @@ function App() {
     </AuthProvider>
   );
 }
-
 export default App;

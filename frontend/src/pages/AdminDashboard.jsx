@@ -1,22 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-
 export default function AdminDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState({ totalUsers: 0, totalStores: 0, totalRatings: 0 });
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
-  
-  // Sorting states
   const [storeSort, setStoreSort] = useState('name');
   const [userSort, setUserSort] = useState('name');
-
   useEffect(() => {
     fetchStats();
     fetchUsers();
     fetchStores();
   }, []);
-
   const fetchStats = async () => {
     const res = await fetch('http://localhost:5000/api/admin/dashboard', {
       headers: { Authorization: `Bearer ${user.token}` }
@@ -25,33 +20,27 @@ export default function AdminDashboard() {
       setStats(await res.json());
     }
   };
-
   const fetchUsers = async () => {
     const res = await fetch(`http://localhost:5000/api/admin/users?sortBy=${userSort}`, {
       headers: { Authorization: `Bearer ${user.token}` }
     });
     if (res.ok) setUsers(await res.json());
   };
-
   const fetchStores = async () => {
     const res = await fetch(`http://localhost:5000/api/admin/stores?sortBy=${storeSort}`, {
       headers: { Authorization: `Bearer ${user.token}` }
     });
     if (res.ok) setStores(await res.json());
   };
-
   useEffect(() => {
     fetchUsers();
   }, [userSort]);
-
   useEffect(() => {
     fetchStores();
   }, [storeSort]);
-
   return (
     <div>
       <h2>System Administrator Dashboard</h2>
-      
       <div style={{ display: 'flex', gap: '20px', marginBottom: '24px' }}>
         <div className="auth-card" style={{ padding: '20px', flex: 1 }}>
           <h3>Total Users</h3>
@@ -66,7 +55,6 @@ export default function AdminDashboard() {
           <p style={{ fontSize: '24px', fontWeight: 'bold' }}>{stats.totalRatings}</p>
         </div>
       </div>
-
       <h3>Registered Stores</h3>
       <div style={{ marginBottom: '8px' }}>
         Sort by: 
@@ -95,7 +83,6 @@ export default function AdminDashboard() {
           ))}
         </tbody>
       </table>
-
       <h3>Registered Users</h3>
       <div style={{ marginBottom: '8px' }}>
         Sort by: 

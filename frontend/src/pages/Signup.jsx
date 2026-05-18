@@ -1,27 +1,22 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-
 export default function Signup() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     address: '',
     password: '',
-    role: 'NORMAL' // Default role
+    role: 'NORMAL' 
   });
   const [error, setError] = useState('');
   const navigate = useNavigate();
-
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
-
   const handleSignup = async (e) => {
     e.preventDefault();
     setError('');
-
-    // Client-side validations
     if (formData.name.length < 20 || formData.name.length > 60) {
       return setError('Name must be between 20 and 60 characters.');
     }
@@ -32,18 +27,15 @@ export default function Signup() {
     if (!passwordRegex.test(formData.password)) {
       return setError('Password must be 8-16 chars, include 1 uppercase and 1 special character.');
     }
-
     try {
       const response = await fetch('http://localhost:5000/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
-
       const data = await response.json();
-
       if (response.ok) {
-        navigate('/login'); // Redirect to login on success
+        navigate('/login'); 
       } else {
         setError(data.error || 'Signup failed');
       }
@@ -51,7 +43,6 @@ export default function Signup() {
       setError('An error occurred while signing up');
     }
   };
-
   return (
     <div className="auth-container">
       <div className="auth-card">
@@ -103,6 +94,7 @@ export default function Signup() {
             <select name="role" value={formData.role} onChange={handleChange}>
               <option value="NORMAL">Normal User</option>
               <option value="STORE_OWNER">Store Owner</option>
+              <option value="ADMIN">Admin</option>
             </select>
           </div>
           {error && <div className="form-error">{error}</div>}

@@ -2,28 +2,20 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { PrismaClient } = require('@prisma/client');
 const { verifyToken, verifyRole } = require('../middleware/authMiddleware');
-
 const router = express.Router();
 const prisma = new PrismaClient();
-
-// Apply middleware to all routes in this file
 router.use(verifyToken);
 router.use(verifyRole(['ADMIN']));
-
-// 1. Dashboard Stats
 router.get('/dashboard', async (req, res) => {
   try {
     const totalUsers = await prisma.user.count();
     const totalStores = await prisma.store.count();
     const totalRatings = await prisma.rating.count();
-
     res.json({ totalUsers, totalStores, totalRatings });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
   }
 });
-
-// 2. Add new user
 router.post('/users', async (req, res) => {
   const { name, email, password, address, role } = req.body;
   try {
@@ -42,8 +34,6 @@ router.post('/users', async (req, res) => {
     res.status(500).json({ error: 'Failed to create user' });
   }
 });
-
-// 3. Add new store
 router.post('/stores', async (req, res) => {
   const { name, email, address, ownerId } = req.body;
   try {
@@ -60,11 +50,8 @@ router.post('/stores', async (req, res) => {
     res.status(500).json({ error: 'Failed to create store' });
   }
 });
-
-// 4. Get list of stores (with filters and sorting)
 router.get('/stores', async (req, res) => {
   const { search, sortBy = 'name', sortOrder = 'asc' } = req.query;
-  
   try {
     const stores = await prisma.store.findMany({
       where: search ? {
@@ -83,11 +70,8 @@ router.get('/stores', async (req, res) => {
     res.status(500).json({ error: 'Server error' });
   }
 });
-
-// 5. Get list of users (with filters and sorting)
 router.get('/users', async (req, res) => {
   const { search, role, sortBy = 'name', sortOrder = 'asc' } = req.query;
-  
   try {
     const users = await prisma.user.findMany({
       where: {
@@ -103,14 +87,12 @@ router.get('/users', async (req, res) => {
         ]
       },
       include: {
-        store: true // To get store rating if the user is a STORE_OWNER
+        store: true 
       },
       orderBy: {
         [sortBy]: sortOrder
       }
     });
-
-    // Formatting output to show store rating if store owner
     const formattedUsers = users.map(user => ({
       id: user.id,
       name: user.name,
@@ -119,11 +101,9 @@ router.get('/users', async (req, res) => {
       role: user.role,
       storeRating: user.store ? user.store.rating : null
     }));
-
     res.json(formattedUsers);
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
   }
 });
-
 module.exports = router;

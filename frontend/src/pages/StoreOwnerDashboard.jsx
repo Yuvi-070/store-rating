@@ -1,15 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-
 export default function StoreOwnerDashboard() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-
   useEffect(() => {
     fetchDashboardData();
   }, []);
-
   const fetchDashboardData = async () => {
     try {
       const res = await fetch('http://localhost:5000/api/store-owner/dashboard', {
@@ -25,14 +22,11 @@ export default function StoreOwnerDashboard() {
       setError('An error occurred');
     }
   };
-
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div>Loading...</div>;
-
   return (
     <div>
       <h2>Dashboard for: {data.storeName}</h2>
-      
       <div style={{ display: 'flex', gap: '20px', marginBottom: '24px' }}>
         <div className="auth-card" style={{ padding: '20px', flex: 1 }}>
           <h3>Average Rating</h3>
@@ -43,7 +37,6 @@ export default function StoreOwnerDashboard() {
           <p style={{ fontSize: '24px', fontWeight: 'bold' }}>{data.totalRatings}</p>
         </div>
       </div>
-
       <h3>Recent Ratings</h3>
       {data.raters.length === 0 ? (
         <p>No ratings yet.</p>
