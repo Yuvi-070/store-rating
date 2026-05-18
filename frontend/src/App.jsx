@@ -4,6 +4,10 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import './App.css';
 
+import AdminDashboard from './pages/AdminDashboard';
+import StoreOwnerDashboard from './pages/StoreOwnerDashboard';
+import UserDashboard from './pages/UserDashboard';
+
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
   
@@ -13,14 +17,22 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-// Placeholder for Dashboards (will build in Phase 5)
 const Dashboard = () => {
   const { user, logout } = useAuth();
+  
+  let DashboardContent = null;
+  if (user?.role === 'ADMIN') DashboardContent = <AdminDashboard />;
+  else if (user?.role === 'STORE_OWNER') DashboardContent = <StoreOwnerDashboard />;
+  else DashboardContent = <UserDashboard />;
+
   return (
     <div className="container" style={{ marginTop: '40px' }}>
-      <h1>Dashboard ({user?.role})</h1>
-      <p>Welcome, {user?.name}</p>
-      <button className="btn" onClick={logout} style={{ width: 'auto', marginTop: '16px' }}>Logout</button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <h1>Dashboard ({user?.role})</h1>
+        <button className="btn" onClick={logout} style={{ width: 'auto' }}>Logout</button>
+      </div>
+      <p style={{ marginBottom: '32px' }}>Welcome, {user?.name}</p>
+      {DashboardContent}
     </div>
   );
 };
