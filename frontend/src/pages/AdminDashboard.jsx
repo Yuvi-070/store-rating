@@ -24,7 +24,7 @@ export default function AdminDashboard() {
   const [userSuccess, setUserSuccess] = useState('');
 
   // Form States - Add Store
-  const [storeForm, setStoreForm] = useState({ name: '', email: '', address: '', ownerId: '' });
+  const [storeForm, setStoreForm] = useState({ name: '', email: '', address: '', ownerId: '', password: '' });
   const [storeError, setStoreError] = useState('');
   const [storeSuccess, setStoreSuccess] = useState('');
 
@@ -144,7 +144,7 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (res.ok) {
         setStoreSuccess('Store created successfully!');
-        setStoreForm({ name: '', email: '', address: '', ownerId: '' });
+        setStoreForm({ name: '', email: '', address: '', ownerId: '', password: '' });
         fetchStores();
         fetchUsers(); // IMMEDIATELY sync Registered Users Directory
         fetchStats();
@@ -273,6 +273,10 @@ export default function AdminDashboard() {
             <div className="form-group">
               <label>Address</label>
               <input type="text" name="address" value={storeForm.address} onChange={handleStoreChange} required />
+            </div>
+            <div className="form-group">
+              <label>Password</label>
+              <input type="password" name="password" value={storeForm.password} onChange={handleStoreChange} placeholder="Min 8 chars, 1 upper, 1 special" required />
             </div>
             <div className="form-group">
               <label>Assign Owner</label>

@@ -38,11 +38,52 @@ router.post('/users', async (req, res) => {
 });
 
 router.post('/stores', async (req, res) => {
-  const { name, email, address, ownerId } = req.body;
+  const { name, email, address, ownerId, password } = req.body;
   try {
+    let finalOwnerId = ownerId ? parseInt(ownerId) : null;
+    
+    // If no existing owner is selected, auto-create one
+    if (!finalOwnerId) {
+      // Check if a user with this email already exists
+      const [existingUsers] = await pool.query('SELECT \`id\` FROM \`User\` WHERE \`email\` = ?', [email]);
+      if (existingUsers.length > 0) {
+        finalOwnerId = existingUsers[0].id;
+        // Update password if provided
+        if (password) {
+          await pool.query('UPDATE \`User\` SET \`password\` = ? WHERE \`id\` = ?', [password, finalOwnerId]);
+        }
+      } else {
+        // Create a brand new STORE_OWNER user
+        const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$&*]).{8,16}$/;
+        if (password && !passwordRegex.test(password)) {
+          return res.status(400).json({ error: 'Password must be 8-16 chars, include 1 uppercase and 1 special character.' });
+        }
+        const [userResult] = await pool.query(
+          'INSERT INTO \`User\` (\`name\`, \`email\`, \`password\`, \`address\`, \`role\`) VALUES (?, ?, ?, ?, ?)',
+          [`${name} Owner`, email, password || 'StoreOwner123!', address, 'STORE_OWNER']
+        );
+        finalOwnerId = userResult.insertId;
+      }
+    } else {
+      // If an existing owner was selected, update their password if provided
+      if (password) {
+        const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$&*]).{8,16}$/;
+        if (!passwordRegex.test(password)) {
+          return res.status(400).json({ error: 'Password must be 8-16 chars, include 1 uppercase and 1 special character.' });
+        }
+        await pool.query('UPDATE \`User\` SET \`password\` = ? WHERE \`id\` = ?', [password, finalOwnerId]);
+      }
+    }
+
+    // Double check if this owner is already assigned to another store
+    const [existingStores] = await pool.query('SELECT \`id\` FROM \`Store\` WHERE \`ownerId\` = ?', [finalOwnerId]);
+    if (existingStores.length > 0) {
+      return res.status(400).json({ error: 'Selected owner already has an active store registered.' });
+    }
+
     const [result] = await pool.query(
       'INSERT INTO \`Store\` (\`name\`, \`email\`, \`address\`, \`ownerId\`) VALUES (?, ?, ?, ?)',
-      [name, email, address, ownerId ? parseInt(ownerId) : null]
+      [name, email, address, finalOwnerId]
     );
     res.status(201).json({ message: 'Store created', storeId: result.insertId });
   } catch (error) {
