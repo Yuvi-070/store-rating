@@ -6,6 +6,10 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState({ totalUsers: 0, totalStores: 0, totalRatings: 0 });
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
+  
+  // Sorting states
+  const [storeSort, setStoreSort] = useState('name');
+  const [userSort, setUserSort] = useState('name');
 
   useEffect(() => {
     fetchStats();
@@ -23,22 +27,26 @@ export default function AdminDashboard() {
   };
 
   const fetchUsers = async () => {
-    const res = await fetch('http://localhost:5000/api/admin/users', {
+    const res = await fetch(`http://localhost:5000/api/admin/users?sortBy=${userSort}`, {
       headers: { Authorization: `Bearer ${user.token}` }
     });
-    if (res.ok) {
-      setUsers(await res.json());
-    }
+    if (res.ok) setUsers(await res.json());
   };
 
   const fetchStores = async () => {
-    const res = await fetch('http://localhost:5000/api/admin/stores', {
+    const res = await fetch(`http://localhost:5000/api/admin/stores?sortBy=${storeSort}`, {
       headers: { Authorization: `Bearer ${user.token}` }
     });
-    if (res.ok) {
-      setStores(await res.json());
-    }
+    if (res.ok) setStores(await res.json());
   };
+
+  useEffect(() => {
+    fetchUsers();
+  }, [userSort]);
+
+  useEffect(() => {
+    fetchStores();
+  }, [storeSort]);
 
   return (
     <div>
@@ -60,6 +68,13 @@ export default function AdminDashboard() {
       </div>
 
       <h3>Registered Stores</h3>
+      <div style={{ marginBottom: '8px' }}>
+        Sort by: 
+        <select value={storeSort} onChange={e => setStoreSort(e.target.value)} style={{ marginLeft: '8px', padding: '4px' }}>
+          <option value="name">Name</option>
+          <option value="email">Email</option>
+        </select>
+      </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px' }}>
         <thead>
           <tr style={{ background: '#eee', textAlign: 'left' }}>
@@ -82,6 +97,14 @@ export default function AdminDashboard() {
       </table>
 
       <h3>Registered Users</h3>
+      <div style={{ marginBottom: '8px' }}>
+        Sort by: 
+        <select value={userSort} onChange={e => setUserSort(e.target.value)} style={{ marginLeft: '8px', padding: '4px' }}>
+          <option value="name">Name</option>
+          <option value="email">Email</option>
+          <option value="role">Role</option>
+        </select>
+      </div>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr style={{ background: '#eee', textAlign: 'left' }}>
